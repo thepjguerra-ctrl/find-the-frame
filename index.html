@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Find the Frame</title>
+<style>
+  :root{
+    --body:#17181a; --panel:#202225; --line:#34373c; --ink:#f1efe9; --dim:#9a9b9f;
+    --accent:#e4572e; --ok:#9ad17b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--body);color:var(--ink);
+    font-family:ui-sans-serif,-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;
+    overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.04em}
+
+  #app{height:100%;display:flex;flex-direction:column;align-items:center}
+  #top{width:100%;height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;
+    padding:0 14px;border-bottom:1px solid var(--line)}
+  #top .name{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+  #top .lvl{font-size:12px;color:var(--dim)}
+
+  #vfWrap{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+  #vf{position:relative;background:#000;touch-action:none;overflow:hidden}
+  #vf canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #ov{pointer-events:none}
+  #hud{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;
+    padding:6px 10px;font-size:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7);pointer-events:none}
+  #ref{position:absolute;top:8px;left:8px;width:27%;border:1px solid rgba(255,255,255,.85);
+    box-shadow:0 2px 10px rgba(0,0,0,.45);background:#000;line-height:0;transition:width .18s ease}
+  #ref img{width:100%;display:block}
+  #ref span{position:absolute;left:0;right:0;bottom:0;font-size:9px;line-height:1;padding:4px 5px;
+    background:rgba(0,0,0,.6);color:#fff;letter-spacing:.1em;text-transform:uppercase}
+  #ref.big{width:calc(100% - 16px)}
+  #stick{position:absolute;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;
+    border:1px solid rgba(255,255,255,.5);display:none;pointer-events:none}
+  #stick i{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;
+    border-radius:50%;background:rgba(255,255,255,.55)}
+  #toast{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);max-width:82%;
+    background:rgba(0,0,0,.78);color:#fff;font-size:13px;line-height:1.4;padding:10px 14px;border-radius:8px;
+    text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+  #toast.on{opacity:1}
+
+  #panel{width:100%;max-width:560px;flex:none;background:var(--panel);border-top:1px solid var(--line);
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+  .row{display:flex;align-items:center;gap:8px}
+  .row + .row{margin-top:10px}
+  .lab{font-size:10px;color:var(--dim);letter-spacing:.12em;text-transform:uppercase;width:46px;flex:none}
+  #lenses{display:flex;gap:5px;flex:1}
+  #lenses button{flex:1;height:34px;border:1px solid var(--line);border-radius:6px;font-size:12px;color:var(--dim)}
+  #lenses button.on{border-color:var(--ink);color:var(--ink);background:#2c2f33}
+  input[type=range]{flex:1;accent-color:var(--ink);height:28px;min-width:0}
+  .chip{height:34px;padding:0 12px;border:1px solid var(--line);border-radius:6px;font-size:11px;
+    letter-spacing:.1em;text-transform:uppercase;color:var(--dim);flex:none}
+  .chip.on{border-color:var(--ink);color:var(--ink)}
+  #shutter{width:58px;height:58px;border-radius:50%;background:var(--accent);flex:none;
+    box-shadow:0 0 0 3px var(--panel),0 0 0 5px #5a5d62}
+  #shutter:active{transform:scale(.94)}
+  .grow{flex:1}
+
+  .sheet{position:fixed;inset:0;background:var(--body);overflow-y:auto;-webkit-overflow-scrolling:touch;
+    display:none;z-index:10;user-select:text;-webkit-user-select:text}
+  .sheet.on{display:block}
+  .inner{max-width:560px;margin:0 auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom))}
+  h1{font-size:30px;line-height:1.05;margin:0 0 8px;letter-spacing:-.01em;text-wrap:balance}
+  h2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:22px 0 8px;font-weight:600}
+  p{margin:0 0 10px;font-size:15px;line-height:1.5;color:#d9d7d1}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pair figure{margin:0}
+  .pair canvas{width:100%;display:block;background:#000}
+  .pair figcaption{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-top:5px}
+  .chips{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+  .score{display:flex;align-items:baseline;gap:10px;margin-top:18px}
+  .score b{font-size:44px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+  .score span{font-size:15px;color:var(--dim)}
+  .note{border-top:1px solid var(--line);padding:12px 0}
+  .note b{display:block;font-size:14px;margin-bottom:3px}
+  .note p{margin:0;font-size:14px}
+  .lesson{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+  .lesson p{margin:0;font-size:14px}
+  .btns{display:flex;gap:8px;margin-top:20px}
+  .btn{flex:1;height:48px;border-radius:8px;border:1px solid var(--line);font-size:14px;font-weight:600}
+  .btn.pri{background:var(--ink);color:#111;border-color:var(--ink)}
+  ul.how{margin:0 0 6px;padding-left:18px}
+  ul.how li{font-size:14px;line-height:1.5;color:#d9d7d1;margin-bottom:4px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <span class="name">Find the Frame</span>
+    <span class="lvl mono" id="lvlName"></span>
+  </div>
+  <div id="vfWrap">
+    <div id="vf">
+      <canvas id="gl"></canvas>
+      <canvas id="ov"></canvas>
+      <div id="hud" class="mono"><span id="hudL"></span><span id="hudR"></span></div>
+      <button id="ref"><img id="refImg" alt="Target frame"><span>Target · tap</span></button>
+      <div id="stick"><i></i></div>
+      <div id="toast"></div>
+    </div>
+  </div>
+  <div id="panel">
+    <div class="row"><span class="lab">Lens</span><div id="lenses"></div></div>
+    <div class="row"><span class="lab">Height</span><input id="height" type="range" min="0.3" max="3" step="0.05" value="1.6" aria-label="Camera height"></div>
+    <div class="row">
+      <button class="chip" id="gridBtn">Grid: thirds</button>
+      <button class="chip" id="motionBtn">Motion aim</button>
+      <span class="grow"></span>
+      <button id="shutter" aria-label="Take photo"></button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet on" id="intro">
+  <div class="inner">
+    <h1>Find the Frame</h1>
+    <p>You get one photograph. Walk into the scene and find where it was taken: the spot, the height, the angle and the lens.</p>
+    <h2>How to shoot</h2>
+    <ul class="how">
+      <li>Drag the <b>left half</b> of the viewfinder to walk.</li>
+      <li>Drag the <b>right half</b> to aim.</li>
+      <li>Pick a lens, set your height, press the red shutter.</li>
+      <li>Tap the small target photo to study it full size.</li>
+    </ul>
+    <p>On a computer: WASD to walk, drag to aim, Q and E for height, 1 to 6 for lenses, space to shoot.</p>
+    <p>There is no failing. Every shot gets compared to the original with notes on what would bring it closer and why the original works.</p>
+    <div class="btns"><button class="btn pri" id="startBtn">Start shooting</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="result">
+  <div class="inner">
+    <h2 style="margin-top:0" id="resLvl"></h2>
+    <div class="pair">
+      <figure><canvas id="cYou"></canvas><figcaption>Yours</figcaption></figure>
+      <figure><canvas id="cRef"></canvas><figcaption>Original</figcaption></figure>
+    </div>
+    <div class="chips" id="ovChips"></div>
+    <div class="score"><b id="scoreNum"></b><span id="scoreWord"></span></div>
+    <h2>To get closer</h2>
+    <div id="notes"></div>
+    <h2>Why the original works</h2>
+    <div class="lesson"><p id="lesson"></p></div>
+    <div class="btns">
+      <button class="btn" id="retryBtn">Shoot again</button>
+      <button class="btn pri" id="nextBtn">Next frame</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+var $ = function(id){ return document.getElementById(id); };
+if(!window.THREE){ $('intro').querySelector('.inner').innerHTML = '<h1>Find the Frame</h1><p>The 3D engine did not load. Check your connection and reload.</p>'; return; }
+
+var ASPECT = 4/5;                       // vertical 4:5 frame
+var LENSES = [16,24,35,50,85,135];
+var DEG = Math.PI/180;
+function vfov(f){ return 2*Math.atan(15/f)/DEG; }   // 24x30mm crop of full frame, held vertically
+function hfovRad(f){ return 2*Math.atan(12/f); }
+var UP = new THREE.Vector3(0,1,0);
+var SUBJECT = new THREE.Vector3(0,1.2,0);
+
+/* ---------- world ---------- */
+var scene = new THREE.Scene();
+scene.background = new THREE.Color(0xcdd8e4);
+scene.fog = new THREE.Fog(0xcdd8e4, 70, 190);
+scene.add(new THREE.HemisphereLight(0xe8eef5, 0x8f8672, 0.55));
+var sun = new THREE.DirectionalLight(0xfff1dc, 0.62);
+sun.position.set(22,30,12); sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024);
+var sc = sun.shadow.camera; sc.left=-40; sc.right=40; sc.top=40; sc.bottom=-40; sc.near=1; sc.far=90;
+sun.shadow.bias = -0.0015;
+scene.add(sun);
+
+function mat(c){ return new THREE.MeshLambertMaterial({color:c}); }
+function box(w,h,d,c,x,y,z){
+  var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(c));
+  m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+}
+var ground = new THREE.Mesh(new THREE.PlaneGeometry(400,400), mat(0xa39c8b));
+ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+// path with edge lines and cross joints
+box(3,0.04,40,0xd9d2c2, 0,0.02,12);
+box(0.12,0.05,40,0x8c8679, -1.5,0.03,12);
+box(0.12,0.05,40,0x8c8679,  1.5,0.03,12);
+for(var jz=-6; jz<=32; jz+=2){ box(3,0.045,0.05,0xcfc8b8, 0,0.025,jz); }
+// colonnade
+for(var pz=6; pz<=30; pz+=4){
+  box(0.6,4,0.6,0xf3f0e9, -3,2,pz);
+  box(0.6,4,0.6,0xf3f0e9,  3,2,pz);
+}
+// arch behind the subject
+box(0.5,2.6,0.5,0xd8cdb8, -1.35,1.3,-5);
+box(0.5,2.6,0.5,0xd8cdb8,  1.35,1.3,-5);
+box(3.2,0.5,0.5,0xd8cdb8,  0,2.85,-5);
+// subject
+(function(){
+  var g = new THREE.Group();
+  var legs = new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.15,0.9,14), mat(0x2b2d33)); legs.position.y=0.45;
+  var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.2,0.62,14), mat(0xe4572e)); torso.position.y=1.2;
+  var head = new THREE.Mesh(new THREE.SphereGeometry(0.14,16,12), mat(0xd9b99b)); head.position.y=1.67;
+  [legs,torso,head].forEach(function(m){ m.castShadow=true; g.add(m); });
+  scene.add(g);
+})();
+// tower placed so the 85mm frame stacks it behind the subject
+var L2POS = new THREE.Vector3(10,1.6,10);
+var towerDir = new THREE.Vector3(-10,0,-10).normalize().applyAxisAngle(UP, -hfovRad(85)/3);
+var TOWER = L2POS.clone().setY(0).add(towerDir.multiplyScalar(72));
+box(8,44,8,0x7c8aa0, TOWER.x,22,TOWER.z);
+box(5,6,5,0x6c7a90, TOWER.x,47,TOWER.z);
+// trees and far blocks for depth
+var treeSpots = [[-9,4],[-11,14],[-8,24],[9,18],[12,28],[14,2],[-14,-8],[8,-12],[-6,-16],[16,-18],[-20,10],[22,12],[-18,30],[20,-4]];
+treeSpots.forEach(function(s,i){
+  var h = 3.2 + (i%4)*0.7;
+  var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.18,1.2,8), mat(0x6a5846)); trunk.position.set(s[0],0.6,s[1]);
+  var top = new THREE.Mesh(new THREE.ConeGeometry(1.2,h,10), mat(0x5f7a61)); top.position.set(s[0],1.2+h/2,s[1]);
+  trunk.castShadow = top.castShadow = true; scene.add(trunk); scene.add(top);
+});
+[[40,-30,10,14],[52,10,12,9],[-48,-10,14,18],[-40,44,10,11],[30,50,16,8],[-10,-60,18,12],[60,-60,12,22]].forEach(function(b){
+  box(b[2],b[3],b[2],0xa9aeb5, b[0],b[3]/2,b[1]);
+});
+
+/* ---------- levels ---------- */
+function aim(pos, look, focal, yawOff){
+  var d = look.clone().sub(pos);
+  return { pos:pos.clone(), yaw:Math.atan2(-d.x,-d.z)+(yawOff||0), pitch:Math.atan2(d.y,Math.hypot(d.x,d.z)), focal:focal };
+}
+var V = function(x,y,z){ return new THREE.Vector3(x,y,z); };
+var LEVELS = [
+  { name:'Leading lines', rule:'lines',
+    target: aim(V(0,1.0,16), V(0,1.35,0), 35),
+    start: aim(V(7,1.6,24), SUBJECT, 50),
+    lens:'At 35mm the path and both rows of columns stay in frame, so every line has room to run toward the subject.',
+    lesson:'The path edges and the two rows of columns all converge on one point, and the subject is standing on it. Shooting from the centre of the path at waist height keeps the lines symmetrical and makes them start right at the bottom corners of the frame, so the eye gets pulled in from the first glance.',
+    lines:[[V(-1.5,0.05,32),V(-1.5,0.05,0)],[V(1.5,0.05,32),V(1.5,0.05,0)],[V(-3,4,30),V(-3,4,6)],[V(3,4,30),V(3,4,6)]] },
+  { name:'Thirds and compression', rule:'thirds',
+    target: aim(L2POS, V(0,1.3,0), 85, -hfovRad(85)/6),
+    start: aim(V(2,1.6,9), SUBJECT, 35),
+    lens:'85mm from far back is the whole trick here. A wide lens up close would keep the subject the same size but shrink the tower to a speck.',
+    lesson:'The subject sits on the left third and the tower answers on the right third, so the frame feels balanced without being centred. The long lens from a distance compresses the space: the tower is about seventy metres behind the subject, but it reads as looming right over their shoulder.',
+    lines:[[V(0,0,0),V(0,1.8,0)],[V(TOWER.x,0,TOWER.z),V(TOWER.x,50,TOWER.z)]] },
+  { name:'Frame within a frame', rule:'lines',
+    target: aim(V(0,0.5,-8.5), V(0,1.6,0), 24),
+    start: aim(V(-6,1.6,-12), SUBJECT, 50),
+    lens:'24mm is wide enough to hold the whole arch around the edges of the picture while you stand close to it.',
+    lesson:'The arch makes a second border inside the picture, which holds the eye on the subject and adds a foreground layer for depth. Getting low and tilting up makes the subject and the columns rise against the sky, so a small figure feels more monumental.',
+    lines:[[V(-1.1,0,-5),V(-1.1,2.6,-5)],[V(1.1,0,-5),V(1.1,2.6,-5)],[V(-1.1,2.6,-5),V(1.1,2.6,-5)]] }
+];
+
+/* ---------- renderer and cameras ---------- */
+var glc = $('gl'), ovc = $('ov'), vf = $('vf');
+var renderer = new THREE.WebGLRenderer({canvas:glc, antialias:true});
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+var cam = new THREE.PerspectiveCamera(50, ASPECT, 0.1, 400);
+cam.rotation.order = 'YXZ';
+var tcam = new THREE.PerspectiveCamera(50, ASPECT, 0.1, 400);
+tcam.rotation.order = 'YXZ';
+
+var P = { pos:new THREE.Vector3(), yaw:0, pitch:0, focal:50 };
+var levelIdx = 0, L = LEVELS[0], playing = false;
+var gridMode = 1;   // 0 off, 1 thirds, 2 spiral
+var refCanvas = document.createElement('canvas');
+
+function applyPose(c, p){
+  c.position.copy(p.pos); c.rotation.set(p.pitch, p.yaw, 0);
+  c.fov = vfov(p.focal); c.updateProjectionMatrix(); c.updateMatrixWorld(true);
+}
+function snap(c){
+  renderer.render(scene, c);
+  var out = document.createElement('canvas');
+  out.width = glc.width; out.height = glc.height;
+  out.getContext('2d').drawImage(glc, 0, 0);
+  return out;
+}
+function layout(){
+  var wrap = $('vfWrap'), aw = wrap.clientWidth, ah = wrap.clientHeight;
+  var w = Math.floor(Math.min(aw, ah*ASPECT)), h = Math.floor(w/ASPECT);
+  if(w < 10) return;
+  vf.style.width = w+'px'; vf.style.height = h+'px';
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+  renderer.setSize(w, h, false);
+  ovc.width = glc.width; ovc.height = glc.height;
+  drawLiveOverlay();
+}
+window.addEventListener('resize', layout);
+
+/* ---------- overlays ---------- */
+function drawThirds(ctx,w,h){
+  ctx.beginPath();
+  for(var i=1;i<3;i++){ ctx.moveTo(w*i/3,0); ctx.lineTo(w*i/3,h); ctx.moveTo(0,h*i/3); ctx.lineTo(w,h*i/3); }
+  ctx.stroke();
+}
+function drawSpiral(ctx,w,h){
+  var PHI = 1.6180339887;
+  ctx.save();
+  if(h > w){ ctx.translate(w,0); ctx.rotate(Math.PI/2); ctx.scale(h/PHI, w); }
+  else ctx.scale(w/PHI, h);
+  var x=0,y=0,W=PHI,H=1,s; ctx.beginPath();
+  for(var i=0;i<10;i++){
+    var d = i%4;
+    if(d===0){ s=H; ctx.arc(x+s,y+s,s,Math.PI,1.5*Math.PI); x+=s; W-=s; }
+    else if(d===1){ s=W; ctx.arc(x,y+s,s,1.5*Math.PI,2*Math.PI); y+=s; H-=s; }
+    else if(d===2){ s=H; ctx.arc(x+W-s,y,s,0,0.5*Math.PI); W-=s; }
+    else { s=W; ctx.arc(x+s,y+H-s,s,0.5*Math.PI,Math.PI); H-=s; }
+  }
+  ctx.restore(); ctx.stroke();
+}
+function drawWorldLines(ctx,w,h,c,segs){
+  var a = new THREE.Vector3(), b = new THREE.Vector3(), NEAR = -0.15;
+  ctx.beginPath();
+  segs.forEach(function(sg){
+    a.copy(sg[0]).applyMatrix4(c.matrixWorldInverse);
+    b.copy(sg[1]).applyMatrix4(c.matrixWorldInverse);
+    if(a.z > NEAR && b.z > NEAR) return;
+    if(a.z > NEAR){ a.lerp(b, (a.z-NEAR)/(a.z-b.z)); }
+    else if(b.z > NEAR){ b.lerp(a, (b.z-NEAR)/(b.z-a.z)); }
+    a.applyMatrix4(c.projectionMatrix); b.applyMatrix4(c.projectionMatrix);
+    ctx.moveTo((a.x+1)/2*w, (1-a.y)/2*h); ctx.lineTo((b.x+1)/2*w, (1-b.y)/2*h);
+  });
+  ctx.stroke();
+}
+function drawLiveOverlay(){
+  var ctx = ovc.getContext('2d'), w = ovc.width, h = ovc.height;
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = Math.max(1, w/500);
+  if(gridMode===1) drawThirds(ctx,w,h);
+  if(gridMode===2) drawSpiral(ctx,w,h);
+}
+
+/* ---------- UI wiring ---------- */
+var lensBox = $('lenses');
+LENSES.forEach(function(f){
+  var b = document.createElement('button'); b.className = 'mono'; b.textContent = f; b.dataset.f = f;
+  b.addEventListener('click', function(){ setLens(f); });
+  lensBox.appendChild(b);
+});
+function setLens(f){
+  P.focal = f;
+  Array.prototype.forEach.call(lensBox.children, function(b){ b.classList.toggle('on', +b.dataset.f===f); });
+}
+var heightEl = $('height');
+heightEl.addEventListener('input', function(){ P.pos.y = +heightEl.value; });
+$('gridBtn').addEventListener('click', function(){
+  gridMode = (gridMode+1)%3;
+  $('gridBtn').textContent = 'Grid: ' + ['off','thirds','spiral'][gridMode];
+  drawLiveOverlay();
+});
+$('ref').addEventListener('click', function(){ $('ref').classList.toggle('big'); });
+['pointerdown','pointermove','pointerup'].forEach(function(t){
+  $('ref').addEventListener(t, function(e){ e.stopPropagation(); });
+});
+var toastT;
+function toast(msg, ms){
+  var t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove('on'); }, ms||2600);
+}
+
+/* ---------- input ---------- */
+var move = {x:0, y:0}, keys = {}, ptrs = {};
+var stick = $('stick');
+vf.addEventListener('pointerdown', function(e){
+  if(!playing) return;
+  var r = vf.getBoundingClientRect();
+  var mouse = e.pointerType === 'mouse';
+  var role = (!mouse && (e.clientX - r.left) < r.width/2) ? 'move' : 'look';
+  ptrs[e.pointerId] = {role:role, x0:e.clientX, y0:e.clientY, x:e.clientX, y:e.clientY};
+  try{ vf.setPointerCapture(e.pointerId); }catch(_){}
+  if(role==='move'){
+    stick.style.display = 'block';
+    stick.style.left = (e.clientX - r.left)+'px'; stick.style.top = (e.clientY - r.top)+'px';
+    stick.firstChild.style.transform = '';
+  }
+  e.preventDefault();
+});
+vf.addEventListener('pointermove', function(e){
+  var p = ptrs[e.pointerId]; if(!p) return;
+  var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if(p.role==='look'){
+    var k = hfovRad(P.focal) / vf.clientWidth;      // drag tracks the picture, so long lenses aim finer
+    if(gyro.on){ gyro.yawOff += dx*k; }
+    else{
+      P.yaw += dx*k;
+      P.pitch = Math.max(-1.2, Math.min(1.2, P.pitch + dy*k));
+    }
+  } else {
+    var mx = (p.x - p.x0)/46, my = (p.y - p.y0)/46, len = Math.hypot(mx,my);
+    if(len > 1){ mx/=len; my/=len; }
+    move.x = mx; move.y = my;
+    stick.firstChild.style.transform = 'translate('+(mx*28)+'px,'+(my*28)+'px)';
+  }
+});
+function endPtr(e){
+  var p = ptrs[e.pointerId]; if(!p) return;
+  if(p.role==='move'){ move.x = move.y = 0; stick.style.display = 'none'; }
+  delete ptrs[e.pointerId];
+}
+vf.addEventListener('pointerup', endPtr); vf.addEventListener('pointercancel', endPtr);
+window.addEventListener('keydown', function(e){
+  if(!playing) return;
+  keys[e.code] = true;
+  if(e.code==='Space'){ e.preventDefault(); shoot(); }
+  var n = '123456'.indexOf(e.key); if(n>=0 && e.key.length===1) setLens(LENSES[n]);
+});
+window.addEventListener('keyup', function(e){ keys[e.code] = false; });
+
+/* ---------- motion aim (works on a hosted link, not inside previews that block sensors) ---------- */
+var gyro = { on:false, got:false, a:0, b:0, g:0, yawOff:0 };
+var gEuler = new THREE.Euler(), gQ = new THREE.Quaternion(), gFix = new THREE.Quaternion(-Math.sqrt(0.5),0,0,Math.sqrt(0.5)),
+    gScreen = new THREE.Quaternion(), gYaw = new THREE.Quaternion(), ZEE = new THREE.Vector3(0,0,1);
+function onOri(e){
+  if(e.alpha===null || e.alpha===undefined) return;
+  gyro.got = true; gyro.a = e.alpha*DEG; gyro.b = e.beta*DEG; gyro.g = e.gamma*DEG;
+}
+function gyroOff(msg){
+  gyro.on = false; window.removeEventListener('deviceorientation', onOri);
+  $('motionBtn').classList.remove('on');
+  // keep the current view when dropping back to drag aiming
+  var d = new THREE.Vector3(); cam.getWorldDirection(d);
+  P.yaw = Math.atan2(-d.x,-d.z); P.pitch = Math.asin(Math.max(-1,Math.min(1,d.y)));
+  if(msg) toast(msg, 4200);
+}
+$('motionBtn').addEventListener('click', function(){
+  if(gyro.on){ gyroOff(); return; }
+  var NO = 'Motion aim is blocked in this preview. It will work once the game lives on its own link. Drag to aim for now.';
+  if(typeof DeviceOrientationEvent === 'undefined'){ toast(NO, 4200); return; }
+  var begin = function(){
+    gyro.on = true; gyro.got = false; gyro.yawOff = 0;
+    $('motionBtn').classList.add('on');
+    window.addEventListener('deviceorientation', onOri);
+    setTimeout(function(){ if(gyro.on && !gyro.got) gyroOff(NO); }, 1500);
+  };
+  try{
+    if(typeof DeviceOrientationEvent.requestPermission === 'function'){
+      DeviceOrientationEvent.requestPermission().then(function(s){ if(s==='granted') begin(); else toast(NO, 4200); })
+        .catch(function(){ toast(NO, 4200); });
+    } else begin();
+  }catch(_){ toast(NO, 4200); }
+});
+
+/* ---------- loop ---------- */
+var last = performance.now(), fwd = new THREE.Vector3(), right = new THREE.Vector3();
+function tick(now){
+  requestAnimationFrame(tick);
+  var dt = Math.min(0.05, (now-last)/1000); last = now;
+  if(!playing) return;
+  if(keys.KeyQ){ P.pos.y = Math.max(0.3, P.pos.y - 1.2*dt); heightEl.value = P.pos.y; }
+  if(keys.KeyE){ P.pos.y = Math.min(3, P.pos.y + 1.2*dt); heightEl.value = P.pos.y; }
+
+  cam.position.copy(P.pos);
+  if(gyro.on && gyro.got){
+    var orient = ((screen.orientation && screen.orientation.angle) || window.orientation || 0)*DEG;
+    gEuler.set(gyro.b, gyro.a, -gyro.g, 'YXZ');
+    gQ.setFromEuler(gEuler).multiply(gFix).multiply(gScreen.setFromAxisAngle(ZEE, -orient));
+    gYaw.setFromAxisAngle(UP, gyro.yawOff);
+    cam.quaternion.copy(gYaw).multiply(gQ);
+  } else {
+    cam.rotation.set(P.pitch, P.yaw, 0);
+  }
+  cam.getWorldDirection(fwd); fwd.y = 0;
+  if(fwd.lengthSq() < 1e-6) fwd.set(0,0,-1);
+  fwd.normalize(); right.crossVectors(fwd, UP);
+
+  var mx = move.x + (keys.KeyD?1:0) - (keys.KeyA?1:0);
+  var my = move.y + (keys.KeyS?1:0) - (keys.KeyW?1:0);
+  var sp = 4.2*dt;
+  P.pos.addScaledVector(right, mx*sp).addScaledVector(fwd, -my*sp);
+  P.pos.x = Math.max(-60, Math.min(60, P.pos.x)); P.pos.z = Math.max(-60, Math.min(60, P.pos.z));
+  cam.position.copy(P.pos);
+  cam.fov = vfov(P.focal); cam.updateProjectionMatrix();
+  renderer.render(scene, cam);
+  $('hudL').textContent = P.focal + 'mm';
+  $('hudR').textContent = 'H ' + P.pos.y.toFixed(1) + 'm';
+}
+
+/* ---------- levels and scoring ---------- */
+function loadLevel(i){
+  levelIdx = i % LEVELS.length; L = LEVELS[levelIdx];
+  $('lvlName').textContent = (levelIdx+1)+'/'+LEVELS.length+'  '+L.name;
+  layout();
+  applyPose(tcam, L.target);
+  refCanvas = snap(tcam);
+  $('refImg').src = refCanvas.toDataURL('image/jpeg', 0.9);
+  $('ref').classList.remove('big');
+  P.pos.copy(L.start.pos); P.yaw = L.start.yaw; P.pitch = L.start.pitch; gyro.yawOff = 0;
+  heightEl.value = P.pos.y; setLens(L.start.focal);
+  playing = true;
+}
+function heightWord(h){ return h<0.8 ? 'near the ground' : h<1.25 ? 'around waist height' : h<1.9 ? 'at eye level' : 'from above head height'; }
+function steps(m){ var n = Math.max(1, Math.round(m/0.75)); return n===1 ? 'a step' : (n>12 ? 'about '+Math.round(m)+' metres' : n+' steps'); }
+function placeWord(x){ return x < -0.2 ? 'on the left third' : x > 0.2 ? 'on the right third' : 'in the centre'; }
+function subjectInfo(c, focal){
+  var v = SUBJECT.clone().applyMatrix4(c.matrixWorldInverse), front = v.z < -0.1;
+  var n = SUBJECT.clone().project(c);
+  var dist = c.position.distanceTo(SUBJECT);
+  return { inFrame: front && Math.abs(n.x) < 1 && Math.abs(n.y) < 1, x:n.x, y:n.y,
+           size: (2*Math.atan(0.9/dist)) / (vfov(focal)*DEG) };
+}
+var shot = null, resMode = 'rule';
+function shoot(){
+  if(!playing) return;
+  cam.updateMatrixWorld(true);
+  var mine = snap(cam), mcam = cam.clone();
+  mcam.updateMatrixWorld(true);
+  applyPose(tcam, L.target);
+  var T = L.target, notes = [];
+
+  var d = P.pos.clone().sub(T.pos);                       // my offset from the original position
+  var tf = new THREE.Vector3(); tcam.getWorldDirection(tf);
+  var tfFlat = tf.clone().setY(0).normalize(), tr = new THREE.Vector3().crossVectors(tfFlat, UP);
+  var offF = d.dot(tfFlat), offR = d.dot(tr), offY = d.y, flat = Math.hypot(offF, offR);
+  var mf = new THREE.Vector3(); cam.getWorldDirection(mf);
+  var ang = mf.angleTo(tf)/DEG;
+  var li = LENSES.indexOf(P.focal), ti = LENSES.indexOf(T.focal), lensGap = Math.abs(li-ti);
+
+  var me = subjectInfo(mcam, P.focal), ref = subjectInfo(tcam, T.focal);
+
+  if(lensGap > 0){
+    notes.push(['Try the '+T.focal+'mm', 'You shot this at '+P.focal+'mm. '+L.lens]);
+  }
+  if(flat > 0.9){
+    var parts = [];
+    if(Math.abs(offF) > 0.7) parts.push(steps(Math.abs(offF)) + (offF > 0 ? ' back' : ' forward'));
+    if(Math.abs(offR) > 0.7) parts.push(steps(Math.abs(offR)) + (offR > 0 ? ' to the left' : ' to the right'));
+    notes.push(['Move your feet', 'The original was taken ' + parts.join(' and ') + ' from where you stood (measured along the direction the original looks). Position changes what lines up behind the subject, which no lens can fix afterwards.']);
+  }
+  if(Math.abs(offY) > 0.3){
+    notes.push([offY > 0 ? 'Get lower' : 'Come up higher', 'You shot from '+P.pos.y.toFixed(1)+'m. The original was taken '+heightWord(T.pos.y)+' ('+T.pos.y.toFixed(1)+'m). Height changes how much ground or sky you get and how tall the subject feels.']);
+  }
+  if(!me.inFrame){
+    notes.push(['Bring the subject in', 'The figure in the orange top is the subject, and it is outside your frame. In the original it sits '+placeWord(ref.x)+'.']);
+  } else {
+    if(placeWord(me.x) !== placeWord(ref.x)){
+      notes.push(['Shift the subject', 'Your subject sits '+placeWord(me.x)+'. The original puts it '+placeWord(ref.x)+'. Pan a little without moving your feet and compare.']);
+    }
+    var ratio = me.size/ref.size;
+    if(lensGap===0 && flat <= 0.9 && ang > 4 && placeWord(me.x) === placeWord(ref.x)){
+      notes.push(['Fine tune the tilt', 'Spot and lens are right. Your aim is about '+Math.round(ang)+' degrees off, mostly in '+(Math.abs(me.y-ref.y) > Math.abs(me.x-ref.x) ? 'tilt up and down' : 'pan left and right')+'.']);
+    } else if(lensGap===0 && (ratio < 0.7 || ratio > 1.4)){
+      notes.push(['Subject size', 'Your subject fills about '+Math.round(me.size*100)+'% of the frame height. In the original it is about '+Math.round(ref.size*100)+'%. '+(ratio<1 ? 'Step closer or go longer.' : 'Step back or go wider.')]);
+    }
+  }
+  if(!notes.length) notes.push(['Nothing to fix', 'Spot, height, angle and lens all match. Try the next frame, or shoot your own version and see if you like it more.']);
+
+  var sPos = Math.exp(-d.length()/2.2), sAng = Math.exp(-ang/7), sLens = lensGap===0 ? 1 : lensGap===1 ? 0.45 : 0;
+  var score = Math.round(100*(0.4*sPos + 0.35*sAng + 0.25*sLens));
+  var word = score>=90 ? 'You found the frame' : score>=70 ? 'Very close' : score>=45 ? 'Same idea, different frame' : 'Your own take on it';
+
+  shot = { mine:mine, mcam:mcam };
+  playing = false; move.x = move.y = 0; keys = {};
+  $('resLvl').textContent = 'Frame '+(levelIdx+1)+' · '+L.name;
+  $('scoreNum').textContent = score+'%'; $('scoreWord').textContent = 'match · '+word;
+  $('notes').innerHTML = '';
+  notes.slice(0,4).forEach(function(n){
+    var el = document.createElement('div'); el.className = 'note';
+    var b = document.createElement('b'); b.textContent = n[0];
+    var p = document.createElement('p'); p.textContent = n[1];
+    el.appendChild(b); el.appendChild(p); $('notes').appendChild(el);
+  });
+  $('lesson').textContent = L.lesson;
+  $('nextBtn').textContent = levelIdx === LEVELS.length-1 ? 'Back to frame 1' : 'Next frame';
+  resMode = L.rule; buildChips(); paintResult();
+  $('result').classList.add('on'); $('result').scrollTop = 0;
+}
+var MODES = [['thirds','Thirds'],['spiral','Spiral'],['lines','Key lines'],['off','Clean']];
+function buildChips(){
+  var box = $('ovChips'); box.innerHTML = '';
+  MODES.forEach(function(m){
+    var b = document.createElement('button'); b.className = 'chip' + (resMode===m[0] ? ' on' : ''); b.textContent = m[1];
+    b.addEventListener('click', function(){ resMode = m[0]; buildChips(); paintResult(); });
+    box.appendChild(b);
+  });
+}
+function paintOne(cv, img, c){
+  cv.width = img.width; cv.height = img.height;
+  var ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
+  ctx.drawImage(img, 0, 0);
+  ctx.lineWidth = Math.max(2, w/260); ctx.strokeStyle = 'rgba(255,255,255,.9)';
+  ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = w/200;
+  if(resMode==='thirds') drawThirds(ctx,w,h);
+  if(resMode==='spiral') drawSpiral(ctx,w,h);
+  if(resMode==='lines'){ ctx.strokeStyle = 'rgba(255,214,90,.95)'; drawWorldLines(ctx,w,h,c,L.lines); }
+}
+function paintResult(){
+  if(!shot) return;
+  applyPose(tcam, L.target);
+  paintOne($('cYou'), shot.mine, shot.mcam);
+  paintOne($('cRef'), refCanvas, tcam);
+}
+$('shutter').addEventListener('click', shoot);
+$('retryBtn').addEventListener('click', function(){ $('result').classList.remove('on'); playing = true; });
+$('nextBtn').addEventListener('click', function(){ $('result').classList.remove('on'); loadLevel(levelIdx+1); });
+$('startBtn').addEventListener('click', function(){ $('intro').classList.remove('on'); loadLevel(0); });
+
+layout();
+requestAnimationFrame(tick);
+// test hooks
+window.__ftf = { P:P, LEVELS:LEVELS, shoot:shoot, setLens:setLens, loadLevel:loadLevel };
+})();
+</script>
+</body>
+</html>
